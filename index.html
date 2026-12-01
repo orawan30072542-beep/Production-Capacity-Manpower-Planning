@@ -380,6 +380,9 @@ footer{
 #fc-leads .fc-eff-pair>span{padding:2px 12px}
 #fc-leads .fc-eff-pair>span+span{border-left:1px solid #dfe7ef}
 #fc-leads td .fc-eff-pair{margin-top:0}
+#fc-summary td{vertical-align:top;min-width:170px}
+#fc-summary .fc-staff-pair{display:grid;grid-template-columns:1fr 1fr;text-align:center;font-size:11px;margin-top:6px;border-top:1px solid #dfe7ef;padding-top:5px}
+#fc-summary .fc-staff-pair>span+span{border-left:1px solid #dfe7ef}
 </style>
 </head>
 
@@ -3413,6 +3416,25 @@ function fcDailyTotals(source,settings,filters){
  for(const group of result)for(const date of Object.keys(group.days)){const qty=group.days[date];group.days[date]=Math.ceil(qty-Number.EPSILON*Math.max(1,Math.abs(qty))*4);}
  return result;
 }
+const FC_DAY_KEY='haier-forecast-day-capacity-v1';
+let fcDaySettings=load(FC_DAY_KEY,{});
+function fcDayKey(g,date){return JSON.stringify([g.part,g.line,date]);}
+function fcDayWorkload(g,date){
+ const quantities=new Map(),search=$('fc-search').value.trim().toLowerCase();
+ for(const row of plans){if(plateSettings.get(row.product)?.[g.part]!=='yes'||normalizePlateLine(row.plateLine)!==g.line||(search&&!row.product.toLowerCase().includes(search)))continue;const qty=Number(row.values?.[date]);if(Number.isFinite(qty)&&qty>0)quantities.set(row.product,(quantities.get(row.product)||0)+qty);}
+ let seconds=0;const missing=[];
+ for(const [model,qty] of quantities){let matches=fcLOBMatches(g.part,model);const scoped=matches.filter(line=>normalizePlateLine(line.lineTag)===g.line);if(scoped.length)matches=scoped;
+ if(matches.length!==1||!matches[0].stations.length){missing.push(model);continue;}
+ const time=matches[0].stations.reduce((n,station)=>n+cycleTime(station),0);if(!Number.isFinite(time)||time<=0){missing.push(model);continue;}seconds+=qty*time;}
+ return {seconds,missing};
+}
+function fcCapacityCell(g,date){
+ const key=fcDayKey(g,date),settings=fcDaySettings[key]||{},hours=settings.hours??8,staff=settings.staff??'',qty=g.days[date]||0,work=fcDayWorkload(g,date),valid=Number.isFinite(Number(hours))&&Number(hours)>0&&Number(hours)<=24;
+ const needed=eff=>valid&&!work.missing.length?Math.ceil(work.seconds/(Number(hours)*3600*eff)) : null;
+ const n100=needed(1),n85=needed(.85),comparison=need=>need===null?'—':staff===''?'':Number(staff)>=need?'พอ · เหลือ '+(Number(staff)-need):'ขาด '+(need-Number(staff));
+ return `<td class="number"><strong>${fcNumber(qty)}</strong><div style="margin-top:6px;font-size:11px">ชั่วโมงสุทธิ <input aria-label="ชั่วโมงทำงาน ${esc(g.title+' '+date)}" data-fc-day="${esc(key)}" data-fc-setting="hours" type="number" min="0.01" max="24" step="any" value="${esc(hours)}" style="width:65px;padding:4px"></div><div style="font-size:11px">เป้ารายชั่วโมง: <b>${valid?fcNumber(Math.ceil(qty/Number(hours))):'—'}</b></div><div style="font-size:11px">พนักงานที่มี <input aria-label="พนักงาน ${esc(g.title+' '+date)}" data-fc-day="${esc(key)}" data-fc-setting="staff" type="number" min="0" step="1" value="${esc(staff)}" style="width:65px;padding:4px"></div><div class="fc-staff-pair"><span>100%<br><b>${n100??'—'} คน</b><br>${comparison(n100)}</span><span>85%<br><b>${n85??'—'} คน</b><br>${comparison(n85)}</span></div>${work.missing.length?`<div style="font-size:10px;color:#b45309;white-space:normal">ตรวจข้อมูล LOB: ${work.missing.map(esc).join(', ')}</div>`:''}</td>`;
+}
+$('fc-summary').addEventListener('change',event=>{const input=event.target.closest('[data-fc-day]');if(!input)return;const field=input.dataset.fcSetting,value=input.value===''?'':Number(input.value);if(field==='hours'&&(!Number.isFinite(value)||value<=0||value>24)||field==='staff'&&value!==''&&(!Number.isInteger(value)||value<0)){input.setCustomValidity('กรอกชั่วโมงมากกว่า 0 ถึง 24 หรือพนักงานเป็นจำนวนเต็มตั้งแต่ 0');input.reportValidity();return;}input.setCustomValidity('');const key=input.dataset.fcDay,next={...fcDaySettings,[key]:{...fcDaySettings[key],[field]:value}};if(!save(FC_DAY_KEY,next)){alert('บันทึกไม่สำเร็จ');return;}fcDaySettings=next;renderForecast();});
 function renderForecast(){
  const part=$('fc-part').value,rows=fcRows(),models=[...new Set(plans.filter(r=>plateSettings.get(r.product)?.[part]==='yes').map(r=>r.product))].sort();
  document.querySelectorAll('[data-fc-part]').forEach(button=>{const active=button.dataset.fcPart===part;button.classList.toggle('primary',active);button.setAttribute('aria-pressed',String(active));});
@@ -3420,7 +3442,7 @@ function renderForecast(){
  $('fc-note').textContent='ดึงข้อมูลจากชุดแผนผลิตปัจจุบัน • หากไม่พบรุ่น ให้ตั้งสถานะผลิต Back / Bottom Plate ที่หน้าแผนผลิต'+(($('fc-from').value&&$('fc-to').value&&$('fc-from').value>$('fc-to').value)?' • ช่วงวันที่ไม่ถูกต้อง':'');
  const grouped=fcDailyTotals(plans,plateSettings,{from:$('fc-from').value,to:$('fc-to').value,search:$('fc-search').value.trim().toLowerCase()}).filter(g=>g.part===part);
  const summaryDates=[...new Set(grouped.flatMap(g=>Object.keys(g.days)))].sort();
- $('fc-summary').innerHTML=`<h3>ยอดคาดคะเนรวมทุกรุ่น แยกประเภท / ไลน์</h3><p class="notice">ยอดตามวันที่ออเดอร์ • ไม่เลื่อนวันที่ตาม Lead Time • รวมแต่ละประเภท / ไลน์ / วันก่อนปัดขึ้นเป็นจำนวนเต็ม • ยอดรวมคำนวณจากจำนวนที่ปัดขึ้นแล้ว • สวิตช์ประเภทเปลี่ยนทั้งยอดคาดคะเนและ Lead Time</p><div class="scroll"><table style="min-width:100%;width:max-content"><thead><tr><th>ประเภท / ไลน์</th>${summaryDates.map(d=>`<th class="number">${esc(displayDate(d))}</th>`).join('')}<th class="number">รวม (ชิ้น)</th></tr></thead><tbody>${grouped.map(g=>`<tr><td>${esc(g.title)}</td>${summaryDates.map(d=>`<td class="number">${fcNumber(g.days[d]||0)}</td>`).join('')}<td class="number"><strong>${fcNumber(Object.values(g.days).reduce((n,q)=>n+q,0))}</strong></td></tr>`).join('')}<tr class="total-row"><td>รวมทั้งหมด (ชิ้นส่วน)</td>${summaryDates.map(d=>`<td class="number">${fcNumber(grouped.reduce((n,g)=>n+(g.days[d]||0),0))}</td>`).join('')}<td class="number">${fcNumber(grouped.reduce((n,g)=>n+Object.values(g.days).reduce((a,b)=>a+b,0),0))}</td></tr></tbody></table></div>`;
+ $('fc-summary').innerHTML=`<h3>ยอดคาดคะเนรวมทุกรุ่น แยกประเภท / ไลน์</h3><p class="notice">ยอดตามวันที่ออเดอร์ • ไม่เลื่อนวันที่ตาม Lead Time • รวมแต่ละประเภท / ไลน์ / วันก่อนปัดขึ้นเป็นจำนวนเต็ม • ยอดรวมคำนวณจากจำนวนที่ปัดขึ้นแล้ว • สวิตช์ประเภทเปลี่ยนทั้งยอดคาดคะเนและ Lead Time • กรอกชั่วโมงสุทธิและพนักงานที่มีแยกแต่ละไลน์ / วัน (เริ่มต้น 8 ชั่วโมง) • คนที่ต้องใช้ = รวมออเดอร์แต่ละรุ่น × เวลาต่อชิ้น ÷ (ชั่วโมง × 3,600 × Efficiency) ปัดขึ้น • หากข้อมูล LOB หายหรือซ้ำ จะแสดง — เพื่อให้ตรวจสอบ</p><div class="scroll"><table style="min-width:100%;width:max-content"><thead><tr><th>ประเภท / ไลน์</th>${summaryDates.map(d=>`<th class="number">${esc(displayDate(d))}</th>`).join('')}<th class="number">รวม (ชิ้น)</th></tr></thead><tbody>${grouped.map(g=>`<tr><td>${esc(g.title)}</td>${summaryDates.map(d=>fcCapacityCell(g,d)).join('')}<td class="number"><strong>${fcNumber(Object.values(g.days).reduce((n,q)=>n+q,0))}</strong></td></tr>`).join('')}<tr class="total-row"><td>รวมทั้งหมด (ชิ้นส่วน)</td>${summaryDates.map(d=>`<td class="number">${fcNumber(grouped.reduce((n,g)=>n+(g.days[d]||0),0))}</td>`).join('')}<td class="number">${fcNumber(grouped.reduce((n,g)=>n+Object.values(g.days).reduce((a,b)=>a+b,0),0))}</td></tr></tbody></table></div>`;
  $('fc-orders').innerHTML='';$('fc-orders').hidden=true;
  renderForecastLeads();
 }
@@ -3431,7 +3453,7 @@ function fcPersonOutput(line,efficiency=1){
 }
 function renderForecastLeads(){
  const part=$('fc-part').value,models=[...new Set(fcRows().map(row=>row.model))].sort();
- $('fc-leads').innerHTML=`<table><thead><tr><th>รุ่น</th><th>ไลน์ / ชุดข้อมูล</th><th>สถานี</th><th>Lead Time ต่อชิ้น (s)</th><th>ยอดผลิต / คน / ชั่วโมง (ชิ้น)<div class="fc-eff-pair"><span>100%</span><span>85%</span></div></th><th>Cycle Time คอขวด (s)</th></tr></thead><tbody>${models.map(model=>{const matches=fcLOBMatches(part,model);return matches.length?matches.map(line=>`<tr><td>${esc(model)}</td><td>${esc(line.lineTag||line.title)}</td><td>${line.stations.length}</td><td>${line.stations.length?fcNumber(line.stations.reduce((n,station)=>n+cycleTime(station),0)):'ยังไม่มีสถานี'}</td><td><div class="fc-eff-pair"><span>${fcPersonOutput(line,1)}</span><span>${fcPersonOutput(line,.85)}</span></div></td><td>${line.stations.length?fcNumber(Math.max(...line.stations.map(cycleTime))):'—'}</td></tr>`).join(''):`<tr><td>${esc(model)}</td><td colspan="5">ยังไม่มีข้อมูล Line of Balance สำหรับประเภทและรุ่นนี้</td></tr>`;}).join('')||'<tr><td colspan="6">ไม่มีรุ่นที่มีออเดอร์ตรงตัวกรอง</td></tr>'}</tbody></table>`;
+ $('fc-leads').innerHTML=`<table><thead><tr><th>รุ่น</th><th>ไลน์ / ชุดข้อมูล</th><th>สถานี</th><th>Lead Time ต่อชิ้น (s)</th><th>Cycle Time คอขวด (s)</th><th>ยอดผลิต / คน / ชั่วโมง (ชิ้น)<div class="fc-eff-pair"><span>100%</span><span>85%</span></div></th></tr></thead><tbody>${models.map(model=>{const matches=fcLOBMatches(part,model);return matches.length?matches.map(line=>`<tr><td>${esc(model)}</td><td>${esc(line.lineTag||line.title)}</td><td>${line.stations.length}</td><td>${line.stations.length?fcNumber(line.stations.reduce((n,station)=>n+cycleTime(station),0)):'ยังไม่มีสถานี'}</td><td>${line.stations.length?fcNumber(Math.max(...line.stations.map(cycleTime))):'—'}</td><td><div class="fc-eff-pair"><span>${fcPersonOutput(line,1)}</span><span>${fcPersonOutput(line,.85)}</span></div></td></tr>`).join(''):`<tr><td>${esc(model)}</td><td colspan="5">ยังไม่มีข้อมูล Line of Balance สำหรับประเภทและรุ่นนี้</td></tr>`;}).join('')||'<tr><td colspan="6">ไม่มีรุ่นที่มีออเดอร์ตรงตัวกรอง</td></tr>'}</tbody></table>`;
 }
 for(const id of ['fc-part','fc-from','fc-to'])$(id).addEventListener('change',renderForecast);
 $('fc-search').addEventListener('input',renderForecast);
