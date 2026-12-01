@@ -367,6 +367,15 @@ footer{
 .wp-flow-task .wp-step-number,.wp-flow-task [data-wp-badge],.wp-flow-task>.wp-task-breakdown{display:none}
 .wp-flow-task:not(:has(>.wp-task-editor[open]))>.wp-task-editor{display:none}
 .wp-task-overview{min-height:36px;gap:18px}.wp-task-copy>strong{font-size:15px}.wp-flow-task{padding:16px 20px!important}.wp-task-editor[open]{padding-top:16px}
+/* Keep forecast inside the main content and scroll wide date tables locally. */
+#forecast-page{width:100%;max-width:100%;min-width:0}
+#forecast-page .scroll{width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain}
+#forecast-page .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+#forecast-page .controls label{min-width:0;max-width:100%}
+#forecast-page input,#forecast-page select{max-width:100%}
+#fc-orders table th,#fc-orders table td{white-space:nowrap}
+#fc-orders table th:first-child,#fc-orders table td:first-child{position:sticky;left:0;background:#fff;z-index:1;min-width:140px}
+#fc-orders table thead th:first-child{background:#f3f6fa;z-index:2}
 </style>
 </head>
 
@@ -660,6 +669,12 @@ footer{
 <div class="toolbar"><label>คัดลอกจากรุ่น<select id="wp-copy-source"></select></label><div class="controls"><button id="wp-copy-model" type="button">คัดลอกทั้งรุ่น</button><button id="wp-copy-lr" type="button">ซ้าย → ขวา</button><button id="wp-copy-rl" type="button">ขวา → ซ้าย</button></div></div>
 <p id="wp-message" class="notice" role="status"></p><div id="wp-content"></div>
 <p class="notice">ไล่ลำดับงานแต่ละฝั่งได้อย่างอิสระ • เวลารวม = Work Time + Loss • เลือกงานที่ต้องทำก่อนเพื่อกำหนดเงื่อนไข Balance ในอนาคต • ข้อมูลนี้แยกจาก Station ใน LINE OF BALANCE เพื่อใช้จัด Balance ในภายหลัง</p></div></section>
+<section id="forecast-page" hidden class="card">
+<div class="section-header"><h2>Order Forecasting · Back &amp; Bottom Plate</h2><p class="notice">ออเดอร์จากแผนผลิตที่นำเข้า • รวมรุ่นเดียวกันทุกไลน์ • เฉพาะ Product ที่ตั้งสถานะผลิต • 1 ชิ้นต่อ Order</p></div>
+<div style="padding:16px"><div class="controls"><label>ประเภท<select id="fc-part"><option value="back">Back Plate</option><option value="bottom">Bottom Plate</option></select></label><label>ค้นหารุ่น<input id="fc-search" placeholder="Product"></label><label>ตั้งแต่วันที่<input id="fc-from" type="date"></label><label>ถึงวันที่<input id="fc-to" type="date"></label></div>
+<p id="fc-note" class="notice"></p><div id="fc-summary"></div><div class="scroll" id="fc-orders"></div>
+<h3 style="margin-top:24px">Lead Time ตามกระบวนการ</h3><p class="notice">Lead Time ต่อออเดอร์ / ล็อต ไม่ใช่ Cycle Time ต่อชิ้น • รวมกระบวนการตามลำดับ • 1 วัน = 24 ชั่วโมง • วันเริ่มงานนับย้อนจาก 00:00 ของวันที่ต้องการ ไม่หักวันหยุด</p>
+<form id="fc-form" class="controls"><label>รุ่น<select id="fc-model" required></select></label><label>ชื่อกระบวนการ<input id="fc-process" required placeholder="เช่น ขึ้นรูป / ตรวจสอบ / จัดส่ง"></label><label>Lead Time<input id="fc-time" type="number" min="0" step="any" required></label><label>หน่วย<select id="fc-unit"><option value="hours">ชั่วโมง</option><option value="days">วัน (24 ชั่วโมง)</option></select></label><button type="submit" class="primary">เพิ่มกระบวนการ</button></form><p id="fc-status" role="status"></p><div class="scroll" id="fc-leads"></div></div></section>
   <footer>HAIER · DOOR LINE PRODUCTION</footer>
 </div>
 
@@ -701,12 +716,7 @@ footer{
   </form>
 </dialog>
 
-<section id="forecast-page" hidden class="card">
-<div class="section-header"><h2>Order Forecasting · Back &amp; Bottom Plate</h2><p class="notice">ออเดอร์จากแผนผลิตที่นำเข้า • รวมรุ่นเดียวกันทุกไลน์ • เฉพาะ Product ที่ตั้งสถานะผลิต • 1 ชิ้นต่อ Order</p></div>
-<div style="padding:16px"><div class="controls"><label>ประเภท<select id="fc-part"><option value="back">Back Plate</option><option value="bottom">Bottom Plate</option></select></label><label>ค้นหารุ่น<input id="fc-search" placeholder="Product"></label><label>ตั้งแต่วันที่<input id="fc-from" type="date"></label><label>ถึงวันที่<input id="fc-to" type="date"></label></div>
-<p id="fc-note" class="notice"></p><div id="fc-summary"></div><div class="scroll" id="fc-orders"></div>
-<h3 style="margin-top:24px">Lead Time ตามกระบวนการ</h3><p class="notice">Lead Time ต่อออเดอร์ / ล็อต ไม่ใช่ Cycle Time ต่อชิ้น • รวมกระบวนการตามลำดับ • 1 วัน = 24 ชั่วโมง • วันเริ่มงานนับย้อนจาก 00:00 ของวันที่ต้องการ ไม่หักวันหยุด</p>
-<form id="fc-form" class="controls"><label>รุ่น<select id="fc-model" required></select></label><label>ชื่อกระบวนการ<input id="fc-process" required placeholder="เช่น ขึ้นรูป / ตรวจสอบ / จัดส่ง"></label><label>Lead Time<input id="fc-time" type="number" min="0" step="any" required></label><label>หน่วย<select id="fc-unit"><option value="hours">ชั่วโมง</option><option value="days">วัน (24 ชั่วโมง)</option></select></label><button type="submit" class="primary">เพิ่มกระบวนการ</button></form><p id="fc-status" role="status"></p><div class="scroll" id="fc-leads"></div></div></section>
+
 
 <script>
 "use strict";
