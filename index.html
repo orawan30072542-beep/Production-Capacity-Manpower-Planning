@@ -383,6 +383,7 @@ footer{
   </header>
 
   <nav class="navigation" aria-label="เมนูหลัก">
+<a id="nav-forecast" href="#order-forecast">Order Forecasting</a>
     <a id="nav-capacity" href="#capacity">LINE OF BALANCE</a>
     <a id="nav-work-process" href="#work-process">Work Process</a>
     <a id="nav-plan" href="#production-plan">แผนผลิต</a>
@@ -700,6 +701,13 @@ footer{
   </form>
 </dialog>
 
+<section id="forecast-page" hidden class="card">
+<div class="section-header"><h2>Order Forecasting · Back &amp; Bottom Plate</h2><p class="notice">ออเดอร์จากแผนผลิตที่นำเข้า • รวมรุ่นเดียวกันทุกไลน์ • เฉพาะ Product ที่ตั้งสถานะผลิต • 1 ชิ้นต่อ Order</p></div>
+<div style="padding:16px"><div class="controls"><label>ประเภท<select id="fc-part"><option value="back">Back Plate</option><option value="bottom">Bottom Plate</option></select></label><label>ค้นหารุ่น<input id="fc-search" placeholder="Product"></label><label>ตั้งแต่วันที่<input id="fc-from" type="date"></label><label>ถึงวันที่<input id="fc-to" type="date"></label></div>
+<p id="fc-note" class="notice"></p><div id="fc-summary"></div><div class="scroll" id="fc-orders"></div>
+<h3 style="margin-top:24px">Lead Time ตามกระบวนการ</h3><p class="notice">Lead Time ต่อออเดอร์ / ล็อต ไม่ใช่ Cycle Time ต่อชิ้น • รวมกระบวนการตามลำดับ • 1 วัน = 24 ชั่วโมง • วันเริ่มงานนับย้อนจาก 00:00 ของวันที่ต้องการ ไม่หักวันหยุด</p>
+<form id="fc-form" class="controls"><label>รุ่น<select id="fc-model" required></select></label><label>ชื่อกระบวนการ<input id="fc-process" required placeholder="เช่น ขึ้นรูป / ตรวจสอบ / จัดส่ง"></label><label>Lead Time<input id="fc-time" type="number" min="0" step="any" required></label><label>หน่วย<select id="fc-unit"><option value="hours">ชั่วโมง</option><option value="days">วัน (24 ชั่วโมง)</option></select></label><button type="submit" class="primary">เพิ่มกระบวนการ</button></form><p id="fc-status" role="status"></p><div class="scroll" id="fc-leads"></div></div></section>
+
 <script>
 "use strict";
 
@@ -934,6 +942,8 @@ let draftIsNew = false;
    ===================================================== */
 
 function showPage() {
+  const isForecast=location.hash==="#order-forecast";
+  $("forecast-page").hidden=!isForecast;$("nav-forecast").setAttribute("aria-current",isForecast?"page":"false");
   const isWork=location.hash==="#work-process";
   $("work-process-page").hidden=!isWork;
   $("nav-work-process").setAttribute("aria-current",isWork?"page":"false");
@@ -942,10 +952,10 @@ function showPage() {
   $("nav-plate-plan").setAttribute("aria-current",isPlatePlan ? "page" : "false");
   const isPlan=location.hash==="#production-plan";
   const isDoorPlan=location.hash==="#door-production-plan";
-  $("capacity-page").hidden=isPlan || isDoorPlan || isPlatePlan || isWork;
+  $("capacity-page").hidden=isPlan || isDoorPlan || isPlatePlan || isWork || isForecast;
   $("plan-page").hidden=!isPlan;
   $("door-plan-page").hidden=!isDoorPlan;
-  $("nav-capacity").setAttribute("aria-current",!isPlan && !isDoorPlan && !isPlatePlan && !isWork ? "page" : "false");
+  $("nav-capacity").setAttribute("aria-current",!isPlan && !isDoorPlan && !isPlatePlan && !isWork && !isForecast ? "page" : "false");
   $("nav-plan").setAttribute("aria-current",isPlan ? "page" : "false");
   $("nav-door-plan").setAttribute("aria-current",isDoorPlan ? "page" : "false");
   $("page-title").textContent=isDoorPlan ? "Door Line · Door Production Plan" : isPlan ? "Door Line · Production Plan" : "Door Line · LINE OF BALANCE";
@@ -956,9 +966,10 @@ function showPage() {
     renderPlatePlans();
   }
   if(isWork){$("page-title").textContent="Door Line · Work Process";$("page-description").textContent="บันทึกงานและเวลาตามลำดับในแต่ละสถานี";renderWorkProcess();}
+  if(isForecast){$("page-title").textContent="Order Forecasting";$("page-description").textContent="ออเดอร์แยกรุ่นและ Lead Time · Back Plate / Bottom Plate";renderForecast();}
   document.title=$("page-title").textContent;
   if (isDoorPlan) renderDoorPlans();
-  if (!isPlan && !isDoorPlan && !isPlatePlan && !isWork) renderCapacity();
+  if (!isPlan && !isDoorPlan && !isPlatePlan && !isWork && !isForecast) renderCapacity();
 }
 
 window.addEventListener("hashchange",showPage);
@@ -3360,6 +3371,38 @@ function validatedWorkProcess(draft){
 }
 $("wp-save").addEventListener('click',()=>{if(!wpDraft)return;try{const record=validatedWorkProcess(wpDraft),next={...wpRecords,[record.key]:record};if(!save(WP_STORAGE_KEY,next))throw Error('บันทึกไม่ได้ กรุณาตรวจสอบพื้นที่จัดเก็บเบราว์เซอร์');wpRecords=next;wpDraft=clone(record);wpDirty=false;$("wp-message").textContent='บันทึกลำดับงานซ้าย / ขวาแล้ว';renderWPSides();}catch(error){$("wp-message").textContent=error.message;}});
 window.addEventListener('beforeunload',event=>{if(wpDirty){event.preventDefault();event.returnValue='';}});
+
+
+/* Order forecast: imported orders, aggregated by product and date. */
+const FC_KEY='haier-plate-forecast-leadtimes-v1';
+let fcLeads=load(FC_KEY,[]);
+const fcKey=(part,model)=>JSON.stringify([part,model]);
+function fcRows(){
+ const part=$('fc-part').value,search=$('fc-search').value.trim().toLowerCase(),from=$('fc-from').value,to=$('fc-to').value;
+ const rows=new Map();
+ for(const row of plans){if(plateSettings.get(row.product)?.[part]!=='yes'||!row.product.toLowerCase().includes(search))continue;
+ for(const [date,value] of Object.entries(row.values||{})){const qty=Number(value);if(!Number.isFinite(qty)||qty<=0||(from&&date<from)||(to&&date>to))continue;
+ const key=JSON.stringify([row.product,date]);if(!rows.has(key))rows.set(key,{model:row.product,date,qty:0});rows.get(key).qty+=qty;}}
+ return [...rows.values()].sort((a,b)=>a.date.localeCompare(b.date)||a.model.localeCompare(b.model));
+}
+function fcProcesses(model){return fcLeads.filter(x=>x.part===$('fc-part').value&&x.model===model);}
+function fcHours(model){return fcProcesses(model).reduce((n,x)=>n+x.time*(x.unit==='days'?24:1),0);}
+function fcNumber(n){return Number(n).toLocaleString('th-TH',{maximumFractionDigits:2});}
+function renderForecast(){
+ const part=$('fc-part').value,rows=fcRows(),models=[...new Set(plans.filter(r=>plateSettings.get(r.product)?.[part]==='yes').map(r=>r.product))].sort(),prev=$('fc-model').value;
+ $('fc-model').innerHTML=models.map(m=>`<option value="${esc(m)}">${esc(m)}</option>`).join('');if(models.includes(prev))$('fc-model').value=prev;
+ const totals=new Map();rows.forEach(r=>totals.set(r.model,(totals.get(r.model)||0)+r.qty));
+ $('fc-note').textContent='ดึงข้อมูลจากชุดแผนผลิตปัจจุบัน • หากไม่พบรุ่น ให้ตั้งสถานะผลิต Back / Bottom Plate ที่หน้าแผนผลิต'+(($('fc-from').value&&$('fc-to').value&&$('fc-from').value>$('fc-to').value)?' • ช่วงวันที่ไม่ถูกต้อง':'');
+ $('fc-summary').innerHTML=`<h3>รวม ${part==='back'?'Back Plate':'Bottom Plate'}: ${fcNumber(rows.reduce((n,r)=>n+r.qty,0))} ชิ้น · ${totals.size} รุ่น</h3><div class="scroll"><table><thead><tr><th>รุ่น</th><th>รวมออเดอร์ (ชิ้น)</th><th>Lead Time รวม (ชั่วโมง)</th></tr></thead><tbody>${[...totals].map(([m,q])=>`<tr><td>${esc(m)}</td><td>${fcNumber(q)}</td><td>${fcProcesses(m).length?fcNumber(fcHours(m)):'ยังไม่กำหนด'}</td></tr>`).join('')||'<tr><td colspan="3">ไม่มีออเดอร์ตรงตัวกรอง</td></tr>'}</tbody></table></div><h3>ออเดอร์แยกรุ่น / วันที่</h3>`;
+ $('fc-orders').innerHTML=`<table><thead><tr><th>วันที่ต้องการ</th><th>รุ่น</th><th>Order (ชิ้น)</th><th>Lead Time (ชั่วโมง)</th><th>เริ่มงานไม่ช้ากว่า</th></tr></thead><tbody>${rows.map(r=>{const h=fcHours(r.model),has=fcProcesses(r.model).length,start=new Date(Date.parse(r.date+'T00:00:00Z')-h*3600000);return `<tr><td>${esc(r.date)}</td><td>${esc(r.model)}</td><td>${fcNumber(r.qty)}</td><td>${has?fcNumber(h):'ยังไม่กำหนด'}</td><td>${has&&Number.isFinite(start.getTime())?start.toISOString().slice(0,16).replace('T',' '):'—'}</td></tr>`;}).join('')||'<tr><td colspan="5">นำเข้าออเดอร์ที่หน้าแผนผลิต แล้วเลือกสถานะผลิตของ Product</td></tr>'}</tbody></table>`;
+ renderForecastLeads();
+}
+function renderForecastLeads(){const list=fcProcesses($('fc-model').value);$('fc-leads').innerHTML=`<table><thead><tr><th>ลำดับ</th><th>กระบวนการ</th><th>Lead Time</th><th></th></tr></thead><tbody>${list.map((x,i)=>`<tr><td>${i+1}</td><td>${esc(x.name)}</td><td>${fcNumber(x.time)} ${x.unit==='days'?'วัน':'ชั่วโมง'}</td><td><button type="button" data-fc-delete="${esc(x.id)}">ลบ</button></td></tr>`).join('')||'<tr><td colspan="4">ยังไม่กำหนดกระบวนการ</td></tr>'}</tbody></table>`;}
+for(const id of ['fc-part','fc-from','fc-to'])$(id).addEventListener('change',renderForecast);
+$('fc-search').addEventListener('input',renderForecast);$('fc-model').addEventListener('change',renderForecastLeads);
+$('fc-form').addEventListener('submit',event=>{event.preventDefault();const model=$('fc-model').value,name=$('fc-process').value.trim(),time=Number($('fc-time').value);if(!model||!name||!Number.isFinite(time)||time<0)return;
+ const next=[...fcLeads,{id:Date.now().toString(36)+Math.random().toString(36).slice(2),part:$('fc-part').value,model,name,time,unit:$('fc-unit').value}];if(!save(FC_KEY,next)){$('fc-status').textContent='บันทึกไม่สำเร็จ';return;}fcLeads=next;$('fc-process').value='';$('fc-time').value='';$('fc-status').textContent='บันทึก Lead Time แล้ว';renderForecast();});
+$('fc-leads').addEventListener('click',event=>{const button=event.target.closest('[data-fc-delete]');if(!button||!confirm('ลบกระบวนการนี้?'))return;const next=fcLeads.filter(x=>x.id!==button.dataset.fcDelete);if(!save(FC_KEY,next)){$('fc-status').textContent='บันทึกไม่สำเร็จ';return;}fcLeads=next;renderForecast();});
 
 refreshSavedPlanSources();
 showPage();
