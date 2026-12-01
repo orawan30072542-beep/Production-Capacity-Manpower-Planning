@@ -376,6 +376,10 @@ footer{
 #fc-orders table th,#fc-orders table td{white-space:nowrap}
 #fc-orders table th:first-child,#fc-orders table td:first-child{position:sticky;left:0;background:#fff;z-index:1;min-width:140px}
 #fc-orders table thead th:first-child{background:#f3f6fa;z-index:2}
+#fc-leads .fc-eff-pair{display:grid;grid-template-columns:1fr 1fr;align-items:center;margin-top:5px;min-width:140px;text-align:center}
+#fc-leads .fc-eff-pair>span{padding:2px 12px}
+#fc-leads .fc-eff-pair>span+span{border-left:1px solid #dfe7ef}
+#fc-leads td .fc-eff-pair{margin-top:0}
 </style>
 </head>
 
@@ -3427,7 +3431,7 @@ function fcPersonOutput(line,efficiency=1){
 }
 function renderForecastLeads(){
  const part=$('fc-part').value,models=[...new Set(fcRows().map(row=>row.model))].sort();
- $('fc-leads').innerHTML=`<table><thead><tr><th>รุ่น</th><th>ไลน์ / ชุดข้อมูล</th><th>สถานี</th><th>Lead Time ต่อชิ้น (s)</th><th>ยอดผลิต / คน / ชั่วโมง<br><small>100% (ชิ้น)</small></th><th>ยอดผลิต / คน / ชั่วโมง<br><small>85% (ชิ้น)</small></th><th>Cycle Time คอขวด (s)</th></tr></thead><tbody>${models.map(model=>{const matches=fcLOBMatches(part,model);return matches.length?matches.map(line=>`<tr><td>${esc(model)}</td><td>${esc(line.lineTag||line.title)}</td><td>${line.stations.length}</td><td>${line.stations.length?fcNumber(line.stations.reduce((n,station)=>n+cycleTime(station),0)):'ยังไม่มีสถานี'}</td><td>${fcPersonOutput(line,1)}</td><td>${fcPersonOutput(line,.85)}</td><td>${line.stations.length?fcNumber(Math.max(...line.stations.map(cycleTime))):'—'}</td></tr>`).join(''):`<tr><td>${esc(model)}</td><td colspan="6">ยังไม่มีข้อมูล Line of Balance สำหรับประเภทและรุ่นนี้</td></tr>`;}).join('')||'<tr><td colspan="7">ไม่มีรุ่นที่มีออเดอร์ตรงตัวกรอง</td></tr>'}</tbody></table>`;
+ $('fc-leads').innerHTML=`<table><thead><tr><th>รุ่น</th><th>ไลน์ / ชุดข้อมูล</th><th>สถานี</th><th>Lead Time ต่อชิ้น (s)</th><th>ยอดผลิต / คน / ชั่วโมง (ชิ้น)<div class="fc-eff-pair"><span>100%</span><span>85%</span></div></th><th>Cycle Time คอขวด (s)</th></tr></thead><tbody>${models.map(model=>{const matches=fcLOBMatches(part,model);return matches.length?matches.map(line=>`<tr><td>${esc(model)}</td><td>${esc(line.lineTag||line.title)}</td><td>${line.stations.length}</td><td>${line.stations.length?fcNumber(line.stations.reduce((n,station)=>n+cycleTime(station),0)):'ยังไม่มีสถานี'}</td><td><div class="fc-eff-pair"><span>${fcPersonOutput(line,1)}</span><span>${fcPersonOutput(line,.85)}</span></div></td><td>${line.stations.length?fcNumber(Math.max(...line.stations.map(cycleTime))):'—'}</td></tr>`).join(''):`<tr><td>${esc(model)}</td><td colspan="5">ยังไม่มีข้อมูล Line of Balance สำหรับประเภทและรุ่นนี้</td></tr>`;}).join('')||'<tr><td colspan="6">ไม่มีรุ่นที่มีออเดอร์ตรงตัวกรอง</td></tr>'}</tbody></table>`;
 }
 for(const id of ['fc-part','fc-from','fc-to'])$(id).addEventListener('change',renderForecast);
 $('fc-search').addEventListener('input',renderForecast);
