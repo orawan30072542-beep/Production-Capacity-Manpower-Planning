@@ -399,6 +399,12 @@ footer{
 #fc-summary th{padding:14px 18px;font-size:12px;min-width:0}
 #fc-summary td{padding:15px 18px;font-size:14px;min-width:0}
 #fc-summary th:first-child,#fc-summary td:first-child{min-width:0}
+/* Fixed daily column widths, including long LOB warnings. */
+#fc-summary table{table-layout:fixed;width:max-content!important;min-width:0!important}
+#fc-summary th,#fc-summary td{width:125px;min-width:125px;max-width:125px;padding:10px 12px}
+#fc-summary th:first-child,#fc-summary td:first-child{width:180px;min-width:180px;max-width:180px}
+#fc-summary td>div{max-width:101px;white-space:normal;overflow-wrap:anywhere}
+#fc-summary td strong{white-space:nowrap}
 </style>
 </head>
 
