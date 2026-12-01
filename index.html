@@ -3453,13 +3453,13 @@ function fcDayWorkload(g,date){
 function fcRequiredStaff(seconds,hours,efficiency=.85){return Number.isFinite(seconds)&&seconds>=0&&Number.isFinite(hours)&&hours>0?Math.ceil(seconds/(hours*3600*efficiency)):null;}
 function fcCapacityCell(g,date){
  const qty=g.days[date]||0,hours=Number(fcDaySettings.hours),work=fcDayWorkload(g,date),needed=work.missing.length?null:fcRequiredStaff(work.seconds,hours);
- return `<td class="number"><strong>${fcNumber(qty)}</strong><div style="font-size:11px">เป้ารายชั่วโมง: <b>${hours>0?fcNumber(Math.ceil(qty/hours)):'—'}</b></div><div style="margin-top:6px;border-top:1px solid #dfe7ef;padding-top:5px;font-size:11px">พนักงานที่ต้องใช้<br><b>${needed===null?'—':needed+' คน'}</b><br><small>กำลังผลิต 85%</small></div></td>`;
+ return `<td class="number"><strong>${fcNumber(qty)}</strong><div style="font-size:11px;color:#005a9c"><b>${hours>0?fcNumber(Math.ceil(qty/hours)):'—'}</b></div><div style="margin-top:6px;border-top:1px solid #dfe7ef;padding-top:5px;font-size:11px">Man Target<br><b title="${needed===null?'ยังไม่มีเวลา LOB ครบทุกรุ่น หรือพบข้อมูลซ้ำ':'คำนวณจาก LOB ของรุ่นในออเดอร์'}">${needed===null?'—':needed+' คน'}</b></div></td>`;
 }
 function fcTotalCapacityCell(groups,date){
  const qty=groups.reduce((n,g)=>n+(g.days[date]||0),0),hours=Number(fcDaySettings.hours),staff=fcDaySettings.staff??'',works=groups.map(g=>fcDayWorkload(g,date)),missing=[...new Set(works.flatMap(w=>w.missing))],seconds=works.reduce((n,w)=>n+w.seconds,0);
  const need=eff=>hours>0&&!missing.length?works.reduce((sum,work)=>sum+fcRequiredStaff(work.seconds,hours,eff),0):null;
  const pair=eff=>{const n=need(eff);return `<b>${n??'—'} คน</b>${n!==null&&staff!==''?'<br>'+(Number(staff)>=n?'พอ · เหลือ '+(Number(staff)-n):'ขาด '+(n-Number(staff))):''}`;};
- return `<td class="number"><strong>${fcNumber(qty)}</strong><div style="font-size:11px">เป้ารวมรายชั่วโมง: ${hours>0?fcNumber(Math.ceil(qty/hours)):'—'}</div><div style="margin-top:6px;border-top:1px solid #dfe7ef;padding-top:5px;font-size:11px">พนักงานรวม A+B (ยอดผลิต 85%)<br>${pair(.85)}</div></td>`;
+ return `<td class="number"><strong>${fcNumber(qty)}</strong><div style="font-size:11px;color:#005a9c;font-weight:700">${hours>0?fcNumber(Math.ceil(qty/hours)):'—'}</div><div style="margin-top:6px;border-top:1px solid #dfe7ef;padding-top:5px;font-size:11px">Man Target A+B<br>${pair(.85)}</div></td>`;
 }
 $('fc-summary').addEventListener('change',event=>{const input=event.target.closest('[data-fc-global]');if(!input)return;const field=input.dataset.fcGlobal,value=input.value===''?'':Number(input.value);if(field==='hours'&&(!Number.isFinite(value)||value<=0||value>24)||field==='staff'&&value!==''&&(!Number.isInteger(value)||value<0)){input.setCustomValidity('กรอกชั่วโมงมากกว่า 0 ถึง 24 หรือพนักงานเป็นจำนวนเต็มตั้งแต่ 0');input.reportValidity();return;}input.setCustomValidity('');const next={...fcDaySettings,[field]:value};if(!save(FC_DAY_KEY,next)){alert('บันทึกไม่สำเร็จ');return;}fcDaySettings=next;renderForecast();});
 function renderForecast(){
@@ -3473,7 +3473,9 @@ function renderForecast(){
  $('fc-orders').innerHTML='';$('fc-orders').hidden=true;
  renderForecastLeads();
 }
-function fcLOBMatches(part,model){const norm=x=>String(x||'').trim().toLowerCase();return lines.filter(line=>{const type=norm(line.partType);return (lobGroup(line)===part||type===part)&&!line.isAverage&&(line.models||[]).some(m=>norm(m)===norm(model));});}
+function fcModelName(value){return String(value||'').normalize('NFKC').trim().toLowerCase().replace(/t\s*door/g,'td').replace(/[^a-z0-9ก-๙]/g,'');}
+function fcLOBMatches(part,model){return lines.filter(line=>{const type=String(line.partType||'').toLowerCase().replace(/[^a-z]/g,'');return (lobGroup(line)===part||type===part||type===part+'plate')&&!line.isAverage&&(line.models||[]).some(m=>fcModelName(m)===fcModelName(model));});}
+
 function fcPersonOutput(line,efficiency=1){
  const seconds=line.stations.reduce((sum,station)=>sum+cycleTime(station),0);
  return line.stations.length&&Number.isFinite(seconds)&&seconds>0?Math.floor(3600/seconds*efficiency).toLocaleString('th-TH'):'—';
