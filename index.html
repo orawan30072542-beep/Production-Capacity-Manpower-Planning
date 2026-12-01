@@ -673,7 +673,7 @@ footer{
 <div class="section-header"><h2>Order Forecasting · Back &amp; Bottom Plate</h2><p class="notice">ออเดอร์จากแผนผลิตที่นำเข้า • รวมรุ่นเดียวกันทุกไลน์ • เฉพาะ Product ที่ตั้งสถานะผลิต • 1 ชิ้นต่อ Order</p></div>
 <div style="padding:16px"><div class="controls"><div role="group" aria-label="ประเภทชิ้นส่วน"><button type="button" data-fc-part="back">Back Plate</button> <button type="button" data-fc-part="bottom">Bottom Plate</button></div><label hidden>ประเภท<select id="fc-part"><option value="back">Back Plate</option><option value="bottom">Bottom Plate</option></select></label><label>ค้นหารุ่น<input id="fc-search" placeholder="Product"></label><label>ตั้งแต่วันที่<input id="fc-from" type="date"></label><label>ถึงวันที่<input id="fc-to" type="date"></label></div>
 <p id="fc-note" class="notice"></p><div id="fc-summary"></div><div class="scroll" id="fc-orders"></div>
-<h3 style="margin-top:24px">Lead Time จาก Line of Balance แยกรุ่น</h3><p class="notice">เวลาต่อชิ้น = ผลรวม Cycle Time ทุกสถานี (Work Time + Loss) • ไม่รวมเวลารอและขนส่งที่ไม่ได้บันทึกใน Line of Balance • แสดงข้อมูลแต่ละไลน์แยกกัน ไม่รวมเวลาข้ามไลน์</p><div class="scroll" id="fc-leads"></div></div></section>
+<h3 style="margin-top:24px">Lead Time จาก Line of Balance แยกรุ่น</h3><p class="notice">เวลาต่อชิ้น = ผลรวม Cycle Time ทุกสถานี (Work Time + Loss) • ไม่รวมเวลารอและขนส่งที่ไม่ได้บันทึกใน Line of Balance • แสดงข้อมูลแต่ละไลน์แยกกัน ไม่รวมเวลาข้ามไลน์ • ยอดผลิตต่อคนต่อชั่วโมง = 3,600 ÷ Lead Time ต่อชิ้น ปัดลงเป็นชิ้นเต็ม • 100% = 3,600 ÷ Lead Time • 85% = (3,600 ÷ Lead Time) × 0.85 โดยสมมติว่าพนักงาน 1 คนทำครบทุกขั้นตอน และเวลาในสถานีเป็นเวลาที่ใช้แรงงาน</p><div class="scroll" id="fc-leads"></div></div></section>
   <footer>HAIER · DOOR LINE PRODUCTION</footer>
 </div>
 
@@ -3421,9 +3421,13 @@ function renderForecast(){
  renderForecastLeads();
 }
 function fcLOBMatches(part,model){const norm=x=>String(x||'').trim().toLowerCase();return lines.filter(line=>{const type=norm(line.partType);return (lobGroup(line)===part||type===part)&&!line.isAverage&&(line.models||[]).some(m=>norm(m)===norm(model));});}
+function fcPersonOutput(line,efficiency=1){
+ const seconds=line.stations.reduce((sum,station)=>sum+cycleTime(station),0);
+ return line.stations.length&&Number.isFinite(seconds)&&seconds>0?Math.floor(3600/seconds*efficiency).toLocaleString('th-TH'):'—';
+}
 function renderForecastLeads(){
  const part=$('fc-part').value,models=[...new Set(fcRows().map(row=>row.model))].sort();
- $('fc-leads').innerHTML=`<table><thead><tr><th>รุ่น</th><th>ไลน์ / ชุดข้อมูล</th><th>สถานี</th><th>Lead Time ต่อชิ้น (s)</th><th>Cycle Time คอขวด (s)</th></tr></thead><tbody>${models.map(model=>{const matches=fcLOBMatches(part,model);return matches.length?matches.map(line=>`<tr><td>${esc(model)}</td><td>${esc(line.lineTag||line.title)}</td><td>${line.stations.length}</td><td>${line.stations.length?fcNumber(line.stations.reduce((n,station)=>n+cycleTime(station),0)):'ยังไม่มีสถานี'}</td><td>${line.stations.length?fcNumber(Math.max(...line.stations.map(cycleTime))):'—'}</td></tr>`).join(''):`<tr><td>${esc(model)}</td><td colspan="4">ยังไม่มีข้อมูล Line of Balance สำหรับประเภทและรุ่นนี้</td></tr>`;}).join('')||'<tr><td colspan="5">ไม่มีรุ่นที่มีออเดอร์ตรงตัวกรอง</td></tr>'}</tbody></table>`;
+ $('fc-leads').innerHTML=`<table><thead><tr><th>รุ่น</th><th>ไลน์ / ชุดข้อมูล</th><th>สถานี</th><th>Lead Time ต่อชิ้น (s)</th><th>ยอดผลิต / คน / ชั่วโมง<br><small>100% (ชิ้น)</small></th><th>ยอดผลิต / คน / ชั่วโมง<br><small>85% (ชิ้น)</small></th><th>Cycle Time คอขวด (s)</th></tr></thead><tbody>${models.map(model=>{const matches=fcLOBMatches(part,model);return matches.length?matches.map(line=>`<tr><td>${esc(model)}</td><td>${esc(line.lineTag||line.title)}</td><td>${line.stations.length}</td><td>${line.stations.length?fcNumber(line.stations.reduce((n,station)=>n+cycleTime(station),0)):'ยังไม่มีสถานี'}</td><td>${fcPersonOutput(line,1)}</td><td>${fcPersonOutput(line,.85)}</td><td>${line.stations.length?fcNumber(Math.max(...line.stations.map(cycleTime))):'—'}</td></tr>`).join(''):`<tr><td>${esc(model)}</td><td colspan="6">ยังไม่มีข้อมูล Line of Balance สำหรับประเภทและรุ่นนี้</td></tr>`;}).join('')||'<tr><td colspan="7">ไม่มีรุ่นที่มีออเดอร์ตรงตัวกรอง</td></tr>'}</tbody></table>`;
 }
 for(const id of ['fc-part','fc-from','fc-to'])$(id).addEventListener('change',renderForecast);
 $('fc-search').addEventListener('input',renderForecast);
