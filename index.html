@@ -544,7 +544,7 @@ footer{
           <label id="saved-plan-source-label" hidden>ชุดแผนที่บันทึกไว้
             <select id="saved-plan-source"></select>
           </label>
-          <label>ไฟล์แผนผลิต Excel (.xlsx)
+          <label>เดือนของเทมเพลต<input id="plan-template-month" type="month"></label><button id="plan-template-download" type="button">↓ เทมเพลตแผนผลิต Excel</button><label>ไฟล์แผนผลิต Excel (.xlsx)
             <input id="plan-file" type="file" accept=".xlsx">
           </label>
 
@@ -3497,6 +3497,40 @@ function renderForecastLeads(){
 for(const id of ['fc-part','fc-from','fc-to'])$(id).addEventListener('change',renderForecast);
 $('fc-search').addEventListener('input',renderForecast);
 document.querySelectorAll('[data-fc-part]').forEach(button=>button.addEventListener('click',()=>{$('fc-part').value=button.dataset.fcPart;renderForecast();}));
+
+
+/* Download a real XLSX template, without external dependencies. */
+function planTemplateZip(files){
+ const encoder=new TextEncoder(),chunks=[],central=[];let offset=0;
+ const bytes=(length)=>new Uint8Array(length),put=(array,at,value,size)=>{for(let i=0;i<size;i++)array[at+i]=(value>>>8*i)&255;};
+ for(const [name,text] of Object.entries(files)){const filename=encoder.encode(name),data=encoder.encode(text);let crc=0xffffffff;
+ for(const byte of data){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}crc=(crc^0xffffffff)>>>0;
+ const local=bytes(30);put(local,0,0x04034b50,4);put(local,4,20,2);put(local,14,crc,4);put(local,18,data.length,4);put(local,22,data.length,4);put(local,26,filename.length,2);
+ const entry=bytes(46);put(entry,0,0x02014b50,4);put(entry,4,20,2);put(entry,6,20,2);put(entry,16,crc,4);put(entry,20,data.length,4);put(entry,24,data.length,4);put(entry,28,filename.length,2);put(entry,42,offset,4);
+ chunks.push(local,filename,data);central.push(entry,filename);offset+=local.length+filename.length+data.length;
+ }
+ const end=bytes(22),size=central.reduce((n,b)=>n+b.length,0),count=Object.keys(files).length;put(end,0,0x06054b50,4);put(end,8,count,2);put(end,10,count,2);put(end,12,size,4);put(end,16,offset,4);
+ return new Blob([...chunks,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+function planTemplateFiles(month){
+ if(!/^\d{4}-\d{2}$/.test(month))throw Error('เลือกเดือนของเทมเพลต');
+ const [year,mo]=month.split('-').map(Number);if(mo<1||mo>12)throw Error('เดือนไม่ถูกต้อง');
+ const days=new Date(Date.UTC(year,mo,0)).getUTCDate(),headers=['Product','Model','Line',...Array.from({length:days},(_,i)=>month+'-'+String(i+1).padStart(2,'0'))];
+ const xml=x=>String(x).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
+ const col=index=>{let result='';for(let n=index+1;n;n=Math.floor((n-1)/26))result=String.fromCharCode(65+(n-1)%26)+result;return result;};
+ const unique=new Map();for(const row of plans){const key=JSON.stringify([row.product,row.model,row.plateLine]);if(!unique.has(key))unique.set(key,[row.product,row.model||row.product,normalizePlateLine(row.plateLine)]);}
+ const samples=unique.size?[...unique.values()]:[['ตัวอย่าง Product A','ตัวอย่าง Model A','A Line'],['ตัวอย่าง Product B','ตัวอย่าง Model B','B Line']];
+ const rows=[headers,...samples.map(r=>[...r,...Array(days).fill('')])];
+ const sheet='<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="1" topLeftCell="D2" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="2" width="24" customWidth="1"/><col min="3" max="3" width="14" customWidth="1"/><col min="4" max="34" width="14" customWidth="1"/></cols><sheetData>'+rows.map((r,i)=>'<row r="'+(i+1)+'">'+r.map((value,j)=>'<c r="'+col(j)+(i+1)+'" t="inlineStr"><is><t>'+xml(value)+'</t></is></c>').join('')+'</row>').join('')+'</sheetData><autoFilter ref="A1:'+col(headers.length-1)+rows.length+'"/></worksheet>';
+ return {
+ '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+ '_rels/.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+ 'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Production Plan" sheetId="1" r:id="rId1"/></sheets></workbook>',
+ 'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+ 'xl/worksheets/sheet1.xml':sheet};
+}
+$('plan-template-month').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Bangkok'}).slice(0,7);
+$('plan-template-download').addEventListener('click',()=>{try{const month=$('plan-template-month').value,blob=planTemplateZip(planTemplateFiles(month)),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Production_Plan_Template_'+month+'.xlsx';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);message('ดาวน์โหลดเทมเพลตแล้ว • กรอกจำนวนออเดอร์ใต้วันที่ • Line ใช้ A Line / B Line • แถวตัวอย่างแก้เป็นรุ่นจริงก่อนนำเข้า');}catch(error){message(error.message);}});
 
 refreshSavedPlanSources();
 showPage();
