@@ -405,6 +405,33 @@ footer{
 #fc-summary th:first-child,#fc-summary td:first-child{width:180px;min-width:180px;max-width:180px}
 #fc-summary td>div{max-width:101px;white-space:normal;overflow-wrap:anywhere}
 #fc-summary td strong{white-space:nowrap}
+
+/* Dark navy theme */
+.navigation,#lob-group-buttons,.navigation a,.product-settings-dialog,.chart-panel,.station-editor,.wp-side,.wp-flow-task,.wp-task-overview,.wp-step-number{background:#142136!important;color:#e2eaf4!important;border-color:#33465f!important}
+.navigation a[aria-current=page]{background:#1978cc!important;color:white!important}
+.navigation a:hover{background:#263e5c!important}
+#plan-table .product-cell,#plan-table .total-row td,#fc-orders table td:first-child{background:#1b2c45!important;color:#e2eaf4!important}
+.wp-flow-cap,.lob-layout-lock{background:#20344f!important;color:#bbd7f4!important}
+
+:root{color-scheme:dark;--blue:#3d9cff;--ink:#e2eaf4;--muted:#a2b4ca;--border:#33465f;--green:#54d6b0;--red:#ff929b}
+body{background:#0c1422;color:var(--ink)}
+.card,.sidebar,header,.toolbar,.modal-content,.dialog,.section-header{background:#142136;color:var(--ink);border-color:var(--border)}
+button,input,select,textarea{background:#1b2c45;color:var(--ink);border-color:#425674}
+button:hover{background:#263e5c}button.primary{background:#1978cc;color:#fff}
+input::placeholder{color:#8ba1bd}option{background:#1b2c45;color:#e2eaf4}
+th{background:#20344f!important;color:#cfe5ff!important}td{border-color:var(--border)}
+tbody tr:nth-child(even){background:#18283e}tbody tr:hover{background:#233b58}
+nav,.nav,.nav-links{background:#101d30}a{color:#81beff}.muted,.notice,small{color:var(--muted)}
+.total-row{background:#203852!important;color:#e2efff!important}.red-text{color:#ff929b!important}
+/* Override existing light inline surfaces; preserve status colors and diagrams. */
+[style*="background:#f"],[style*="background: #f"],[style*="background:white"],[style*="background: white"],[style*="background:#eaf3fc"],[style*="background:#eaf"],[style*="background:#eef"]{background:#18283e!important;color:var(--ink)}
+[style*="color:#0066b3"],[style*="color:#005a9c"]{color:#81beff!important}
+.stock-controls{padding:14px 18px;gap:12px;flex-wrap:wrap;align-items:end}
+[data-stock-panel]{margin-top:24px;border:1px solid var(--border);border-radius:12px;background:#142136;overflow:hidden}
+[data-stock-panel] input{max-width:175px}[data-stock-panel] select{max-width:390px}
+.stock-table{min-width:1000px;width:100%}.stock-table input{width:130px;min-height:34px}.stock-recommended{color:#81beff;font-weight:bold}
+@media(max-width:680px){.stock-controls{display:grid;grid-template-columns:1fr 1fr}.stock-controls label{min-width:0}.stock-controls input,.stock-controls select{width:100%;max-width:100%}}
+
 </style>
 </head>
 
@@ -618,7 +645,8 @@ footer{
       <p class="notice" style="padding-top:16px">Order และยอดรวมแสดงเป็นจำนวนเต็ม โดยปัดเศษหลังรวมค่าต้นฉบับ
 ข้อมูลบันทึกเฉพาะเบราว์เซอร์เครื่องนี้ ยังไม่ซิงก์ข้ามเครื่อง กรุณาเก็บไฟล์ Excel ไว้สำรอง</p>
     </div>
-  </section>
+  <div class="card" data-stock-panel></div>
+</section>
 
 
   <!-- แผนผลิตฝา: คำนวณจาก Order และจำนวนฝาต่อรุ่น -->
@@ -666,7 +694,8 @@ footer{
       <p class="notice" style="padding-top:16px">ตัวเลขใต้ยอดรวมรายวันคือยอดเป้าหมายต่อชั่วโมง คำนวณตามชั่วโมงสุทธิและ Efficiency ที่เลือก • กำหนดจำนวนฝาต่อรุ่นได้ที่หน้าแผนผลิต → แก้ไข Product
 จำนวนแผนฝาแสดงเป็นจำนวนเต็ม โดยคูณและรวมจากค่าต้นฉบับก่อนปัดเศษ</p>
     </div>
-  </section>
+  <div class="card" data-stock-panel></div>
+</section>
 
   <section id="plate-plan-page" hidden>
     <div class="card">
@@ -684,7 +713,8 @@ footer{
       <div id="plate-plan-totals"></div>
       <div id="plate-plan-content"></div>
     </div>
-  </section>
+  <div class="card" data-stock-panel></div>
+</section>
 <section id="work-process-page" hidden>
 <div class="card"><div class="section-header"><h2>Work Process · ลำดับกระบวนการ</h2><p class="muted">แยกงานฝั่งซ้ายและฝั่งขวา • ยังไม่แบ่ง Station หรือจัดพนักงาน</p></div>
 <form id="wp-add-form" class="toolbar" style="flex-wrap:wrap;align-items:end;background:#f4f8fd;border-radius:12px;margin:16px;padding:16px">
@@ -2286,6 +2316,7 @@ function displayDate(date) {
 }
 
 function renderPlans() {
+  if(document.querySelector("[data-stock-panel][data-stock-ready]")) stockRefresh();
   renderDoorPlans();
   renderPlatePlans();
   const selectedDate = $("plan-date").value;
@@ -3537,6 +3568,43 @@ showPage();
 renderCapacity();
 updateProductOptions();
 renderPlans();
+
+/* Stock planning: separate scenario per stage/Product/Model/line. */
+const STOCK_KEY=MATRIX_PLAN_KEY+'-stock-planning-v1';
+let stockBook=load(STOCK_KEY,{});
+if(!stockBook||typeof stockBook!=='object'||Array.isArray(stockBook))stockBook={};
+const stockToday=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+function stockItems(){const map=new Map();for(const row of plans){const model=String(row.model||''),key=JSON.stringify([row.product,model,normalizePlateLine(row.plateLine)]);if(!map.has(key))map.set(key,{key,product:row.product,model,line:normalizePlateLine(row.plateLine),orders:{}});const item=map.get(key);for(const [date,qty] of Object.entries(row.values||{}))item.orders[date]=(item.orders[date]||0)+numberValue(qty);}return [...map.values()].sort((a,b)=>(a.product+a.model+a.line).localeCompare(b.product+b.model+b.line));}
+function stockScenario(item,stage){return JSON.stringify([stage,item.key]);}
+function stockMultiplier(item,stage){if(stage==='order')return 1;if(stage==='bottom'||stage==='back')return plateSettings.get(item.product)?.[stage]==='yes'?1:null;const count=getProductSettings(item.product).doorCount;return Number.isInteger(count)&&count>0?count:null;}
+function stockCalculate(orders,record,multiplier){let balance=record.qty,backlog=0;const dates=[...new Set([...Object.keys(orders),...Object.keys(record.planned||{})])].filter(d=>d>=record.date).sort();return dates.map(date=>{const demand=Math.ceil(Math.max(0,Number(orders[date])||0)*multiplier-1e-9),opening=balance,carried=backlog,recommended=Math.max(0,demand+carried+record.safety-opening),manual=Object.prototype.hasOwnProperty.call(record.planned||{},date),production=manual?record.planned[date]:recommended,net=opening+production-demand-carried;balance=Math.max(0,net);backlog=Math.max(0,-net);return {date,demand,opening,carried,recommended,manual,production,closing:balance,backlog};});}
+function stockPanelHTML(){return `<div class="section-header"><h2>สต็อกและแผนผลิตวันถัดไป</h2><p class="muted">สต็อกแยก Product / รุ่น / ไลน์ / ประเภทงาน • ตารางนี้เป็นการคาดการณ์จากแผน ไม่ใช่ยอดผลิตจริง</p></div><div class="controls stock-controls"><label>ประเภทงาน<select data-stock="stage"><option value="order">ชิ้นงานสำเร็จ / Order</option><option value="foam">DOOR FOAM</option><option value="bend">DOOR BEND</option><option value="bottom">Bottom Plate</option><option value="back">Back Plate</option></select></label><label>Product / Model / ไลน์<select data-stock="item"></select></label><label>วันที่เริ่มต้นสต็อก<input data-stock="date" type="date" required></label><label>สต็อกต้นวัน (ชิ้น)<input data-stock="qty" type="number" min="0" step="1" required></label><label>สต็อกขั้นต่ำ (ชิ้น)<input data-stock="safety" type="number" min="0" step="1" required></label><button type="button" class="primary" data-stock-action="save">บันทึกสต็อก</button></div><div class="controls stock-controls"><label>แสดงตั้งแต่<input data-stock="from" type="date"></label><label>ถึง<input data-stock="to" type="date"></label><label>เพิ่มวันวางแผน<input data-stock="add-date" type="date"></label><button type="button" data-stock-action="add-date">เพิ่มวัน</button><button type="button" data-stock-action="export">สำรองสต็อก JSON</button><label>นำเข้าสำรอง<input data-stock="import" type="file" accept="application/json,.json"></label></div><p class="notice" data-stock-status role="status" aria-live="polite"></p><div class="scroll" data-stock-table></div><p class="notice">แนะนำผลิต = ออเดอร์ + ยอดค้าง + สต็อกขั้นต่ำ − สต็อกต้นวัน (ไม่น้อยกว่า 0) • ช่องแผนผลิตว่าง = ใช้ยอดแนะนำ; กรอก 0 = ไม่ผลิต • ยอดขาดจะยกเป็นยอดค้าง • การกรองวันที่ไม่รีเซ็ตสต็อก • DOOR ใช้สต็อกรวมจำนวนฝาของรุ่นและขั้นตอนนั้น โดยไม่แยก RR/RL</p>`;}
+function stockSelection(panel){const item=stockItems().find(x=>x.key===panel.querySelector('[data-stock="item"]').value),stage=panel.querySelector('[data-stock="stage"]').value;return {item,stage,key:item?stockScenario(item,stage):null};}
+function stockDefault(item){return {date:stockToday(),qty:0,safety:0,planned:{}};}
+function stockNotice(panel,text){panel.querySelector('[data-stock-status]').textContent=text;}
+function stockRender(panel,reset=false){const {item,stage,key}=stockSelection(panel),table=panel.querySelector('[data-stock-table]');if(!item){table.innerHTML='<p class="empty">นำเข้าแผนผลิตก่อน เพื่อเลือกรุ่นสำหรับบันทึกสต็อก</p>';return;}const record=stockBook[key]||stockDefault(item);if(reset){for(const field of ['date','qty','safety'])panel.querySelector(`[data-stock="${field}"]`).value=record[field];}
+ const multiplier=stockMultiplier(item,stage);if(multiplier===null){table.innerHTML='<p class="empty">ตั้งค่าจำนวนฝา หรือเลือกผลิต Bottom / Back Plate ของ Product นี้ในหน้าแผนผลิตก่อน</p>';return;}
+ if(!stockBook[key]){table.innerHTML='<p class="empty">กรอกวันที่และสต็อกต้นวัน แล้วกดบันทึกสต็อกเพื่อเริ่มคำนวณ</p>';return;}
+ const from=panel.querySelector('[data-stock="from"]').value,to=panel.querySelector('[data-stock="to"]').value,all=stockCalculate(item.orders,record,multiplier);if(from&&to&&from>to){stockNotice(panel,'วันที่เริ่มแสดงต้องไม่เกินวันที่สิ้นสุด');return;}
+ const rows=all.filter(x=>(!from||x.date>=from)&&(!to||x.date<=to));stockNotice(panel,`สต็อกต้นวัน ${displayDate(record.date)}: ${fmt(record.qty)} ชิ้น • ขั้นต่ำ ${fmt(record.safety)} • ออเดอร์ก่อนวันเริ่มต้นไม่หักซ้ำ • ${rows.length} วัน${stage==='foam'||stage==='bend'?` • Order × ${multiplier} ฝา/รุ่น`:''}`);
+ table.innerHTML=`<table class="stock-table"><thead><tr><th>วันที่</th><th>สต็อกต้นวัน</th><th>ออเดอร์</th><th>ยอดค้างเดิม</th><th>แนะนำผลิต</th><th>แผนผลิต (แก้ไขได้)</th><th>คงเหลือปลายวัน</th><th>ยอดค้างส่ง</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(displayDate(r.date))}</td><td class="number">${fmt(r.opening)}</td><td class="number">${fmt(r.demand)}</td><td class="number">${fmt(r.carried)}</td><td class="number stock-recommended">${fmt(r.recommended)}</td><td><input data-stock-production="${r.date}" type="number" min="0" step="1" placeholder="${r.production}" value="${r.manual?r.production:''}" aria-label="แผนผลิต ${r.date}"></td><td class="number">${fmt(r.closing)}</td><td class="number ${r.backlog?'red-text':''}">${fmt(r.backlog)}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">ไม่มีวันที่ตรงกับช่วงนี้ • เพิ่มวันวางแผนได้ด้านบน</td></tr>'}</tbody></table>`;}
+function stockRefresh(){for(const panel of document.querySelectorAll('[data-stock-panel]')){if(!panel.dataset.stockReady){panel.innerHTML=stockPanelHTML();panel.dataset.stockReady='true';}const select=panel.querySelector('[data-stock="item"]'),previous=select.value;select.innerHTML=stockItems().map(item=>`<option value="${esc(item.key)}">${esc(item.product)} / ${esc(item.model||'ไม่ระบุ Model')} / ${esc(item.line||getProductSettings(item.product).line||'ไม่ระบุไลน์')}</option>`).join('');if([...select.options].some(o=>o.value===previous))select.value=previous;stockRender(panel,true);}}
+function stockPersist(panel,candidate){if(!save(STOCK_KEY,candidate)){stockNotice(panel,'บันทึกไม่ได้ กรุณาสำรองข้อมูลก่อน ข้อมูลเดิมยังอยู่');return false;}stockBook=candidate;stockRefresh();return true;}
+function stockValidDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date)&&!Number.isNaN(Date.parse(date))&&new Date(date+'T00:00:00Z').toISOString().slice(0,10)===date;}
+function stockValidRecord(r){return r&&stockValidDate(r.date)&&Number.isSafeInteger(r.qty)&&r.qty>=0&&Number.isSafeInteger(r.safety)&&r.safety>=0&&r.planned&&typeof r.planned==='object'&&!Array.isArray(r.planned)&&Object.entries(r.planned).every(([d,q])=>stockValidDate(d)&&d>=r.date&&Number.isSafeInteger(q)&&q>=0);}
+document.addEventListener('click',event=>{const button=event.target.closest('[data-stock-action]');if(!button)return;const panel=button.closest('[data-stock-panel]'),action=button.dataset.stockAction,{item,key}=stockSelection(panel);
+ if(action==='export'){const url=URL.createObjectURL(new Blob([JSON.stringify({format:'haier-stock-v1',records:stockBook},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='Haier_Stock_'+stockToday()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;}if(!item)return;
+ if(action==='save'){const fields=Object.fromEntries(['date','qty','safety'].map(f=>[f,panel.querySelector(`[data-stock="${f}"]`).value]));const old=stockBook[key];const record={date:fields.date,qty:Number(fields.qty),safety:Number(fields.safety),planned:Object.fromEntries(Object.entries(old?.planned||{}).filter(([date])=>date>=fields.date))};if(!fields.qty.trim()||!fields.safety.trim()||!stockValidRecord(record)){stockNotice(panel,'กรอกวันที่ที่ถูกต้อง และจำนวนเต็มไม่ติดลบให้ครบ');return;}if(stockPersist(panel,{...stockBook,[key]:record}))stockNotice(panel,'บันทึกสต็อกและคำนวณแผนถัดไปแล้ว');}
+ if(action==='add-date'){const date=panel.querySelector('[data-stock="add-date"]').value,record=stockBook[key];if(!record||!stockValidDate(date)||date<record.date){stockNotice(panel,'บันทึกสต็อกก่อน และเลือกวันตั้งแต่วันที่เริ่มต้นสต็อก');return;}if(Object.prototype.hasOwnProperty.call(record.planned,date)){stockNotice(panel,'วันที่นี้มีแผนผลิตแล้ว');return;}stockPersist(panel,{...stockBook,[key]:{...record,planned:{...record.planned,[date]:0}}});}
+});
+document.addEventListener('change',async event=>{const input=event.target,panel=input.closest('[data-stock-panel]');if(!panel)return;const {key}=stockSelection(panel);
+ if(input.matches('[data-stock="item"],[data-stock="stage"]')){stockRender(panel,true);return;}
+ if(input.matches('[data-stock="from"],[data-stock="to"]')){stockRender(panel);return;}
+ if(input.dataset.stockProduction){const record=stockBook[key];if(!record)return;const planned={...record.planned};if(input.value==='')delete planned[input.dataset.stockProduction];else{const qty=Number(input.value);if(!Number.isSafeInteger(qty)||qty<0){stockNotice(panel,'แผนผลิตต้องเป็นจำนวนเต็มไม่ติดลบ');return;}planned[input.dataset.stockProduction]=qty;}stockPersist(panel,{...stockBook,[key]:{...record,planned}});}
+ if(input.dataset.stock==='import'&&input.files?.[0]){try{if(input.files[0].size>5*1024*1024)throw Error('ไฟล์ต้องไม่เกิน 5 MB');const data=JSON.parse(await input.files[0].text());if(data.format!=='haier-stock-v1'||!data.records||typeof data.records!=='object'||Array.isArray(data.records))throw Error('รูปแบบไฟล์ไม่ถูกต้อง');for(const [k,r] of Object.entries(data.records)){const id=JSON.parse(k);if(!Array.isArray(id)||id.length!==2||!['order','foam','bend','bottom','back'].includes(id[0])||typeof id[1]!=='string'||!stockValidRecord(r))throw Error('ข้อมูลสต็อกไม่ถูกต้อง');}if(stockPersist(panel,{...data.records,...stockBook}))stockNotice(panel,'นำเข้าสำรองแล้ว • รายการที่มีอยู่ใช้ข้อมูลปัจจุบัน');}catch(error){stockNotice(panel,error.message||'อ่านไฟล์ไม่ได้');}input.value='';}
+});
+stockRefresh();
+
 </script>
 </body>
 </html>
