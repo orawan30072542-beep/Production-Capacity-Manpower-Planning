@@ -2784,7 +2784,7 @@ function resolveLOBUPH(line) {
     ({hours,efficiency}=parameters);
     const view=buildPlatePlan(plans,{line:productionLine,date:'',search:''});
     const part=group==='back'?'back':'bottom';
-    daily=new Map(view.dates.map(date=>[date,{quantity:view.items.filter(item=>plateSettings.get(item.product)?.[part]==='yes').reduce((sum,item)=>sum+(item.orders.get(date)||0),0),unknown:false,known:true}]));
+    daily=new Map(view.dates.map(date=>[date,{quantity:view.items.filter(item=>item.settings?.[part]==='yes').reduce((sum,item)=>sum+(item.orders.get(date)||0),0),unknown:false,known:true}]));
     mode=part;
   } else {
     if(!group.startsWith('door-'))throw Error('ยังจับคู่ไลน์ผลิตไม่ได้');
@@ -3053,19 +3053,38 @@ $("plan-body").addEventListener('change',event=>{
   renderPlatePlans();
   message(`${product} • ${part==='bottom'?'Bottom Plate':'Back Plate'} • ${input.value==='yes'?'ผลิต':input.value==='no'?'ไม่ผลิต':'ยังไม่ตั้งค่า'}${saved?' • บันทึกแล้ว':' • ใช้ได้เฉพาะรอบนี้'}`);
 });
+function plateOrderProduct(product) {
+  const group=stockPartGroup(product);
+  return group==='BM'||group==='SBS'?group:product;
+}
 function buildPlatePlan(source,filters) {
   const products=new Map();
-  source.forEach(row=>{
+  const membersByProduct=new Map();
+  const search=filters.search.toLowerCase();
+  for(const row of source) {
+    const product=plateOrderProduct(row.product);
+    if(!membersByProduct.has(product))membersByProduct.set(product,new Set());
+    membersByProduct.get(product).add(row.product);
+  }
+  for(const row of source) {
     const line=normalizePlateLine(row.plateLine);
-    if(filters.line && (filters.line==='unassigned'?!!line:line!==filters.line))return;
-    if(filters.search && !row.product.toLowerCase().includes(filters.search.toLowerCase()))return;
-    Object.entries(row.values).forEach(([date,qty])=>{
-      if(filters.date && date!==filters.date)return;
-      const key=JSON.stringify([row.product,line]);
-      if(!products.has(key))products.set(key,{product:row.product,line,orders:new Map()});
-      const item=products.get(key);item.orders.set(date,(item.orders.get(date)||0)+qty);
-    });
-  });
+    if(filters.line && (filters.line==='unassigned'?!!line:line!==filters.line))continue;
+    const product=plateOrderProduct(row.product);
+    const members=[...membersByProduct.get(product)];
+    if(search && ![product,...members].some(name=>name.toLowerCase().includes(search)))continue;
+    for(const [date,qty] of Object.entries(row.values)) {
+      if(filters.date && date!==filters.date)continue;
+      const key=JSON.stringify([product,line]);
+      if(!products.has(key)) {
+        const settings=product==='BM'||product==='SBS'
+          ? stockPartSettings({product,members})
+          : plateSettings.get(product);
+        products.set(key,{product,line,members,settings,orders:new Map()});
+      }
+      const item=products.get(key);
+      item.orders.set(date,(item.orders.get(date)||0)+numberValue(qty));
+    }
+  }
   const items=[...products.values()];
   return {items,dates:[...new Set(items.flatMap(item=>[...item.orders.keys()]))].sort()};
 }
@@ -3085,16 +3104,16 @@ function renderPlatePlans() {
   $("plate-plan-uph-note").className=parameters.valid?'notice':'notice red-text';
   const view=buildPlatePlan(plans,{line:$("plate-plan-line").value,date:$("plate-plan-date").value,search:$("plate-plan-search").value.trim()});
   const {items,dates}=view;
-  $("plate-plan-summary").textContent=`${fmt(items.length)} Product • ${fmt(dates.length)} วัน • รวมเฉพาะรายการที่เลือกผลิต • ไลน์อ่านจาก A Line / B Line ในไฟล์แผนผลิต`;
+  $("plate-plan-summary").textContent=`${fmt(items.length)} Product • ${fmt(dates.length)} วัน • รวมออเดอร์ของรุ่นที่ใช้พาร์ท SBS หรือ BM ร่วมกัน • ไลน์อ่านจาก A Line / B Line ในไฟล์แผนผลิต`;
   const parts=[['bottom','Bottom Plate'],['back','Back Plate']];
-  const groups=parts.flatMap(([part,title])=>['A Line','B Line',''].map(line=>({part,title,line,items:items.filter(item=>item.line===line&&plateSettings.get(item.product)?.[part]==='yes')})));
+  const groups=parts.flatMap(([part,title])=>['A Line','B Line',''].map(line=>({part,title,line,items:items.filter(item=>item.line===line&&item.settings?.[part]==='yes')})));
   const totalsFor=group=>dates.map(date=>group.items.reduce((sum,item)=>sum+(item.orders.get(date)||0),0));
   $("plate-plan-totals").innerHTML=`<h2>ยอดรวมแผนผลิต Bottom &amp; Back Plate</h2><div class="scroll"><table style="min-width:100%;width:max-content"><thead><tr><th>ประเภท / ไลน์ผลิต</th>${dates.map(date=>`<th class="number">${displayDate(date)}</th>`).join('')}<th>รวม (ชิ้น)</th></tr></thead><tbody>${groups.filter(group=>group.line||items.some(item=>!item.line)).map(group=>{
     const totals=totalsFor(group);return `<tr class="total-row"><td>${group.title} · ${esc(group.line||'ยังไม่ระบุไลน์')}</td>${totals.map(total=>`<td class="number"><div>${fmt(total)}</div><div class="muted" style="margin-top:6px;color:#0066b3;font-size:12px">${plateUPH(total)}</div></td>`).join('')}<td class="number">${fmt(totals.reduce((a,b)=>a+b,0))}</td></tr>`;
   }).join('')}</tbody></table></div>`;
   $("plate-plan-content").innerHTML=groups.filter(group=>group.line||items.some(item=>!item.line)).map(({part,title,line,items:included})=>{
     const scoped=items.filter(item=>item.line===line);
-    const unset=scoped.filter(item=>!plateSettings.get(item.product)?.[part]);
+    const unset=scoped.filter(item=>!item.settings?.[part]);
     const excluded=scoped.length-included.length-unset.length;
     const totals=dates.map(date=>included.reduce((sum,item)=>sum+(item.orders.get(date)||0),0));
     return `<section style="margin-top:24px"><h2>${title} · ${esc(line||"ยังไม่ระบุไลน์")}</h2>
@@ -3654,7 +3673,7 @@ document.addEventListener('click',event=>{const button=event.target.closest('[da
  if(!count){stockBulkNotice(panel,'ยังไม่มีจำนวนสต็อกให้บันทึก');return;}if(!save(STOCK_KEY,candidate)){stockBulkNotice(panel,'บันทึกไม่ได้ ข้อมูลเดิมยังอยู่ กรุณาสำรองข้อมูล');return;}stockBook=candidate;stockRefresh();stockBulkNotice(panel,`บันทึกสต็อก ${displayDate(date)} แล้ว ${count} รายการ`);});
 
 // Allocation is computed from the complete plan, so filtering never reallocates shared stock.
-function stockPlateCell(item,part){if(!document.querySelector('[data-stock-ready]'))return '—';const date=document.getElementById('stock-display-date')?.value||window.stockTargetDate||stockToday(),group=stockPartGroup(item.product),pool=stockItems().find(x=>x.product===group);if(!pool)return '—';const record=stockBook[stockScenario(pool,part)];if(!record||record.date>date)return `—<small>กรอกสต็อก ${esc(group)}</small>`;const before=Object.entries(pool.orders).filter(([d])=>d>=record.date&&d<date).reduce((n,[,q])=>n+Math.max(0,Number(q)||0),0);let available=Math.max(0,record.qty-Math.ceil(before-1e-9));const all=buildPlatePlan(plans,{line:'',date:'',search:''}).items.filter(x=>stockPartGroup(x.product)===group&&plateSettings.get(x.product)?.[part]==='yes').sort((a,b)=>(a.line+'|'+a.product).localeCompare(b.line+'|'+b.product));let allocated=0;for(const row of all){const demand=Math.ceil(Math.max(0,Number(row.orders.get(date))||0)-1e-9),take=Math.min(demand,available);available-=take;if(row.product===item.product&&row.line===item.line)allocated+=take;}return `<strong>${fmt(allocated)} ชิ้น</strong><small>${esc(displayDate(date))} · ${esc(group)}</small><small>สต็อก ${esc(displayDate(record.date))}</small>`;}
+function stockPlateCell(item,part){if(!document.querySelector('[data-stock-ready]'))return '—';const date=document.getElementById('stock-display-date')?.value||window.stockTargetDate||stockToday(),group=stockPartGroup(item.product),pool=stockItems().find(x=>x.product===group);if(!pool)return '—';const record=stockBook[stockScenario(pool,part)];if(!record||record.date>date)return `—<small>กรอกสต็อก ${esc(group)}</small>`;const before=Object.entries(pool.orders).filter(([d])=>d>=record.date&&d<date).reduce((n,[,q])=>n+Math.max(0,Number(q)||0),0);let available=Math.max(0,record.qty-Math.ceil(before-1e-9));const all=buildPlatePlan(plans,{line:'',date:'',search:''}).items.filter(x=>stockPartGroup(x.product)===group&&x.settings?.[part]==='yes').sort((a,b)=>(a.line+'|'+a.product).localeCompare(b.line+'|'+b.product));let allocated=0;for(const row of all){const demand=Math.ceil(Math.max(0,Number(row.orders.get(date))||0)-1e-9),take=Math.min(demand,available);available-=take;if(row.product===item.product&&row.line===item.line)allocated+=take;}return `<strong>${fmt(allocated)} ชิ้น</strong><small>${esc(displayDate(date))} · ${esc(group)}</small><small>สต็อก ${esc(displayDate(record.date))}</small>`;}
 document.addEventListener('click',event=>{const open=event.target.closest('[data-stock-open]'),close=event.target.closest('[data-stock-close]');if(open){const panel=open.closest('[data-stock-panel]')||document.getElementById(open.dataset.stockPage||'plate-plan-page')?.querySelector('[data-stock-panel]');if(!panel)return;if(!panel.dataset.stockReady)stockRefresh();const dialog=panel.querySelector('.stock-dialog');if(open.dataset.stockProduct){panel.querySelector('[data-bulk="search"]').value=stockPartGroup(open.dataset.stockProduct);stockBulkRender(panel);}else{panel.querySelector('[data-bulk="search"]').value='';stockBulkRender(panel);}if(typeof dialog.showModal==='function'){if(!dialog.open)dialog.showModal();}else{dialog.setAttribute('open','');dialog.style.cssText+=';position:fixed;inset:5vh 3vw;z-index:10000;display:block';}}if(close){const dialog=close.closest('dialog');if(typeof dialog.close==='function')dialog.close();else{dialog.removeAttribute('open');dialog.style.display='none';}}});
 document.addEventListener('change',event=>{if(event.target.id==='stock-display-date'){window.stockTargetDate=event.target.value;for(const panel of document.querySelectorAll('[data-stock-panel]'))stockBulkRender(panel);renderPlatePlans();}});
 
