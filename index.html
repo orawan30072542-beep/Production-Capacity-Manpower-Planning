@@ -438,6 +438,9 @@ nav,.nav,.nav-links{background:#101d30}a{color:#81beff}.muted,.notice,small{colo
 .stock-bulk-summary{display:flex;gap:12px;flex-wrap:wrap;padding:12px 18px;background:#20344f}.stock-bulk-summary span{padding:4px 10px}.stock-bulk-summary strong{font-size:19px;color:#8dc8ff}.stock-bulk-table{min-width:1200px;width:100%}.stock-bulk-table input{width:115px;max-width:115px;min-height:34px}.stock-bulk-table small{display:block}.stock-advanced{margin-top:16px;border-top:1px solid var(--border)}.stock-advanced summary{padding:14px 18px;cursor:pointer;color:#9ed0ff}.stock-bulk-table td{vertical-align:middle}
 .stock-dialog{width:min(1200px,94vw);max-height:88vh;overflow:auto;background:var(--surface,#142136);color:var(--ink,#e2eaf4);border:1px solid #33465f;border-radius:14px;padding:20px}.stock-dialog::backdrop{background:rgba(0,0,0,.65)}.stock-dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.stock-inline{font-size:11px;min-width:120px;color:#75baff}.stock-inline small{display:block;font-size:10px;color:#aebed0}
 .stock-dialog-host[data-stock-panel]{margin:0;padding:0;border:0;background:transparent;overflow:visible}
+/* Forecast titles and navigation labels */
+#nav-forecast,#nav-plate-plan{font-size:14px;font-weight:800;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+#forecast-page>.card>.section-header>h2,#plate-plan-page>.card>.section-header>h2{font-size:24px;font-weight:800;line-height:1.3}
 </style>
 </head>
 
@@ -454,12 +457,12 @@ nav,.nav,.nav-links{background:#101d30}a{color:#81beff}.muted,.notice,small{colo
   </header>
 
   <nav class="navigation" aria-label="เมนูหลัก">
-<a id="nav-forecast" href="#order-forecast">Order Forecasting</a>
+<a id="nav-forecast" href="#order-forecast">MANPOWER FORECAST</a>
     <a id="nav-capacity" href="#capacity">LINE OF BALANCE</a>
     <a id="nav-work-process" href="#work-process">Work Process</a>
     <a id="nav-plan" href="#production-plan">แผนผลิต</a>
     <a id="nav-door-plan" href="#door-production-plan">แผนผลิต DOOR</a>
-    <a id="nav-plate-plan" href="#plate-production-plan">แผนผลิต Bottom &amp; Back Plate</a>
+    <a id="nav-plate-plan" href="#plate-production-plan">FORECAST BACK PLATE &amp; BOTTOM PLATE</a>
   </nav>
 
   <noscript>
@@ -705,7 +708,7 @@ nav,.nav,.nav-links{background:#101d30}a{color:#81beff}.muted,.notice,small{colo
 
   <section id="plate-plan-page" hidden>
     <div class="card">
-      <div class="section-header"><h2>แผนผลิต Bottom &amp; Back Plate</h2><p class="muted">เลือกผลิต / ไม่ผลิตแยกตาม Product ได้ที่หน้าแผนผลิต • อ่าน A Line / B Line จากคอลัมน์ Line ในไฟล์ • 1 ชิ้นต่อ 1 Order</p></div>
+      <div class="section-header"><h2>FORECAST BACK PLATE &amp; BOTTOM PLATE</h2><p class="muted">เลือกผลิต / ไม่ผลิตแยกตาม Product ได้ที่หน้าแผนผลิต • อ่าน A Line / B Line จากคอลัมน์ Line ในไฟล์ • 1 ชิ้นต่อ 1 Order</p></div>
       <div class="controls" style="padding:16px">
         <label>ไลน์ผลิต<select id="plate-plan-line"><option value="">ทุกไลน์</option><option>A Line</option><option>B Line</option><option value="unassigned">ยังไม่ระบุไลน์</option></select></label>
         <label>วันที่<input id="plate-plan-date" type="date"></label>
@@ -735,7 +738,7 @@ nav,.nav,.nav-links{background:#101d30}a{color:#81beff}.muted,.notice,small{colo
 <p id="wp-message" class="notice" role="status"></p><div id="wp-content"></div>
 <p class="notice">ไล่ลำดับงานแต่ละฝั่งได้อย่างอิสระ • เวลารวม = Work Time + Loss • เลือกงานที่ต้องทำก่อนเพื่อกำหนดเงื่อนไข Balance ในอนาคต • ข้อมูลนี้แยกจาก Station ใน LINE OF BALANCE เพื่อใช้จัด Balance ในภายหลัง</p></div></section>
 <section id="forecast-page" hidden class="card">
-<div class="section-header"><h2>Order Forecasting · Back &amp; Bottom Plate</h2><p class="notice">ออเดอร์จากแผนผลิตที่นำเข้า • รวมรุ่นเดียวกันทุกไลน์ • เฉพาะ Product ที่ตั้งสถานะผลิต • 1 ชิ้นต่อ Order</p></div>
+<div class="section-header"><h2>MANPOWER FORECAST · BACK &amp; BOTTOM PLATE</h2><p class="notice">ออเดอร์จากแผนผลิตที่นำเข้า • รวมรุ่นเดียวกันทุกไลน์ • เฉพาะ Product ที่ตั้งสถานะผลิต • 1 ชิ้นต่อ Order</p></div>
 <div style="padding:16px"><div class="controls"><div role="group" aria-label="ประเภทชิ้นส่วน"><button type="button" data-fc-part="back">Back Plate</button> <button type="button" data-fc-part="bottom">Bottom Plate</button></div><label hidden>ประเภท<select id="fc-part"><option value="back">Back Plate</option><option value="bottom">Bottom Plate</option></select></label><label>ค้นหารุ่น<input id="fc-search" placeholder="Product"></label><label>ตั้งแต่วันที่<input id="fc-from" type="date"></label><label>ถึงวันที่<input id="fc-to" type="date"></label></div>
 <p id="fc-note" class="notice"></p><div id="fc-summary"></div><div class="scroll" id="fc-orders"></div>
 <h3 style="margin-top:24px">Lead Time จาก Line of Balance แยกรุ่น</h3><p class="notice">เวลาต่อชิ้น = ผลรวม Cycle Time ทุกสถานี (Work Time + Loss) • ไม่รวมเวลารอและขนส่งที่ไม่ได้บันทึกใน Line of Balance • แสดงข้อมูลแต่ละไลน์แยกกัน ไม่รวมเวลาข้ามไลน์ • ยอดผลิตต่อคนต่อชั่วโมง = 3,600 ÷ Lead Time ต่อชิ้น ปัดลงเป็นชิ้นเต็ม • 100% = 3,600 ÷ Lead Time • 85% = (3,600 ÷ Lead Time) × 0.85 โดยสมมติว่าพนักงาน 1 คนทำครบทุกขั้นตอน และเวลาในสถานีเป็นเวลาที่ใช้แรงงาน</p><div class="scroll" id="fc-leads"></div></div></section>
@@ -1035,12 +1038,12 @@ function showPage() {
   $("page-title").textContent=isDoorPlan ? "Door Line · Door Production Plan" : isPlan ? "Door Line · Production Plan" : "Door Line · LINE OF BALANCE";
   $("page-description").textContent=isDoorPlan ? "แผนผลิตฝา = Order × จำนวนฝาต่อรุ่น" : isPlan ? "รวมแผนผลิตแยกตาม Product และวันที่" : "วิเคราะห์เวลาสถานี คอขวด และประสิทธิภาพสมดุลไลน์";
   if(isPlatePlan) {
-    $("page-title").textContent="Door Line · Bottom & Back Plate Production Plan";
+    $("page-title").textContent="FORECAST BACK PLATE & BOTTOM PLATE";
     $("page-description").textContent="แผนผลิต Bottom Plate และ Back Plate ตามสถานะผลิตของแต่ละ Product";
     renderPlatePlans();
   }
   if(isWork){$("page-title").textContent="Door Line · Work Process";$("page-description").textContent="บันทึกงานและเวลาตามลำดับในแต่ละสถานี";renderWorkProcess();}
-  if(isForecast){$("page-title").textContent="Order Forecasting";$("page-description").textContent="ออเดอร์แยกรุ่นและ Lead Time · Back Plate / Bottom Plate";renderForecast();}
+  if(isForecast){$("page-title").textContent="MANPOWER FORECAST";$("page-description").textContent="ออเดอร์แยกรุ่นและ Lead Time · Back Plate / Bottom Plate";renderForecast();}
   document.title=$("page-title").textContent;
   if (isDoorPlan) renderDoorPlans();
   if (!isPlan && !isDoorPlan && !isPlatePlan && !isWork && !isForecast) renderCapacity();
@@ -3108,7 +3111,7 @@ function renderPlatePlans() {
   const parts=[['bottom','Bottom Plate'],['back','Back Plate']];
   const groups=parts.flatMap(([part,title])=>['A Line','B Line',''].map(line=>({part,title,line,items:items.filter(item=>item.line===line&&item.settings?.[part]==='yes')})));
   const totalsFor=group=>dates.map(date=>group.items.reduce((sum,item)=>sum+(item.orders.get(date)||0),0));
-  $("plate-plan-totals").innerHTML=`<h2>ยอดรวมแผนผลิต Bottom &amp; Back Plate</h2><div class="scroll"><table style="min-width:100%;width:max-content"><thead><tr><th>ประเภท / ไลน์ผลิต</th>${dates.map(date=>`<th class="number">${displayDate(date)}</th>`).join('')}<th>รวม (ชิ้น)</th></tr></thead><tbody>${groups.filter(group=>group.line||items.some(item=>!item.line)).map(group=>{
+  $("plate-plan-totals").innerHTML=`<h2>ยอดรวมFORECAST BACK PLATE &amp; BOTTOM PLATE</h2><div class="scroll"><table style="min-width:100%;width:max-content"><thead><tr><th>ประเภท / ไลน์ผลิต</th>${dates.map(date=>`<th class="number">${displayDate(date)}</th>`).join('')}<th>รวม (ชิ้น)</th></tr></thead><tbody>${groups.filter(group=>group.line||items.some(item=>!item.line)).map(group=>{
     const totals=totalsFor(group);return `<tr class="total-row"><td>${group.title} · ${esc(group.line||'ยังไม่ระบุไลน์')}</td>${totals.map(total=>`<td class="number"><div>${fmt(total)}</div><div class="muted" style="margin-top:6px;color:#0066b3;font-size:12px">${plateUPH(total)}</div></td>`).join('')}<td class="number">${fmt(totals.reduce((a,b)=>a+b,0))}</td></tr>`;
   }).join('')}</tbody></table></div>`;
   $("plate-plan-content").innerHTML=groups.filter(group=>group.line||items.some(item=>!item.line)).map(({part,title,line,items:included})=>{
