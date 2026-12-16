@@ -498,6 +498,27 @@ nav,.nav,.nav-links{background:#101d30}a{color:#81beff}.muted,.notice,small{colo
 #forecast-page .fc-top-toolbar{gap:16px}
 @media(max-width:1050px){#forecast-page #fc-staff-controls{width:auto;justify-self:end}#forecast-page .fc-modern-entry{width:auto}#forecast-page .fc-input-tile{width:90px}}
 @media(max-width:380px){#forecast-page #fc-staff-controls{width:100%;justify-self:stretch}#forecast-page .fc-input-tile{width:auto}}
+/* Unified, low-profile forecast toolbar. */
+#forecast-page .fc-top-toolbar{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:20px;padding:14px 16px 10px;box-sizing:border-box;background:#17283c;border:1px solid #30465c;border-radius:10px}
+#forecast-page .fc-filter-controls{flex:1 1 480px;gap:9px;align-items:flex-end;min-height:62px}
+#forecast-page .fc-filter-controls>label{font-size:11px;color:#a9bfd4;gap:7px}
+#forecast-page .fc-filter-controls input{height:36px;font-size:12px;border-radius:7px;background:#1d3148;border-color:#40576f}
+#forecast-page .fc-filter-controls button{min-height:36px;padding:8px 12px;font-size:12px;border-radius:7px}
+#forecast-page #fc-staff-controls{flex:0 0 auto;margin-left:auto}
+#forecast-page .fc-modern-entry{padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
+#forecast-page .fc-entry-title{display:none}
+#forecast-page #fc-staff-controls .fc-main-inputs{gap:10px}
+#forecast-page .fc-input-tile{padding:0;width:94px;border:0;background:transparent;box-shadow:none;border-radius:0}
+#forecast-page #fc-staff-controls .fc-input-tile label{font-size:11px;font-weight:500;margin-bottom:7px;text-align:left;color:#a9bfd4}
+#forecast-page .fc-stepper{height:36px;box-sizing:border-box;background:#20384f;border:1px solid #476782;border-radius:7px;padding:2px;gap:0}
+#forecast-page #fc-staff-controls .fc-main-inputs .fc-stepper input{height:28px;min-height:28px;width:42px!important;max-width:42px;font-size:18px}
+#forecast-page .fc-stepper button{width:22px;min-width:22px;height:26px;border:0;background:transparent;color:#92b9d8;font-size:15px}
+#forecast-page .fc-stepper:focus-within{outline:2px solid #69b9f4;outline-offset:2px}
+#forecast-page .fc-input-tile>small{display:none}
+#forecast-page .fc-modern-entry .fc-staff-exclusion{margin:7px 0 0;font-size:10px;color:#b9ad94;text-align:right}
+#forecast-page #fc-note{margin:10px 0 12px;padding:0 6px}
+@media(max-width:1100px){#forecast-page .fc-filter-controls{flex-basis:100%;min-height:0}#forecast-page #fc-staff-controls{margin-left:0}#forecast-page .fc-top-toolbar{gap:14px}#forecast-page .fc-modern-entry .fc-staff-exclusion{text-align:left}}
+@media(max-width:420px){#forecast-page .fc-top-toolbar{padding:12px}#forecast-page #fc-staff-controls{width:100%}#forecast-page .fc-input-tile{width:auto}#forecast-page #fc-staff-controls .fc-main-inputs{gap:8px}}
 </style>
 </head>
 
@@ -3603,7 +3624,7 @@ function renderForecast(){
  $('fc-note').textContent='ดึงข้อมูลจากชุดแผนผลิตปัจจุบัน • หากไม่พบรุ่น ให้ตั้งสถานะผลิต Back / Bottom Plate ที่หน้าแผนผลิต'+(($('fc-from').value&&$('fc-to').value&&$('fc-from').value>$('fc-to').value)?' • ช่วงวันที่ไม่ถูกต้อง':'');
  const grouped=fcDailyTotals(plans,plateSettings,{from:$('fc-from').value,to:$('fc-to').value,search:$('fc-search').value.trim().toLowerCase()}).filter(g=>g.part===part);
  const summaryDates=[...new Set(grouped.flatMap(g=>Object.keys(g.days)))].sort();
- $('fc-staff-controls').innerHTML=`<div class="fc-staff-entry fc-modern-entry"><div class="fc-entry-title"><span class="fc-entry-dot"></span>กำหนดกำลังคน<span class="fc-eff-badge">85%</span></div><div class="controls fc-main-inputs">${[['hours','เวลาทำงาน','ชั่วโมง / วัน'],['staffA','A LINE','คน'],['staffB','B LINE','คน']].map(([field,title,unit])=>`<div class="fc-input-tile"><label for="fc-entry-${field}">${title}</label><div class="fc-stepper"><button type="button" data-fc-step="${field}" data-fc-delta="-1" aria-label="ลด ${title}">−</button><input id="fc-entry-${field}" aria-label="${title}" data-fc-global="${field}" inputmode="${field==='hours'?'decimal':'numeric'}" type="number" min="${field==='hours'?'0.01':'0'}" ${field==='hours'?'max="24"':''} step="${field==='hours'?'any':'1'}" placeholder="—" value="${esc(fcDaySettings[field]??(field==='hours'?8:''))}"><button type="button" data-fc-step="${field}" data-fc-delta="1" aria-label="เพิ่ม ${title}">+</button></div><small>${unit}</small></div>`).join('')}</div><p class="fc-staff-exclusion">ไม่รวมคนยกชิ้นงานใส่รถ</p></div>`;
+ $('fc-staff-controls').innerHTML=`<div class="fc-staff-entry fc-modern-entry"><div class="fc-entry-title"><span class="fc-entry-dot"></span>กำหนดกำลังคน<span class="fc-eff-badge">85%</span></div><div class="controls fc-main-inputs">${[['hours','ชั่วโมง / วัน','ชั่วโมง / วัน'],['staffA','A Line (คน)','คน'],['staffB','B Line (คน)','คน']].map(([field,title,unit])=>`<div class="fc-input-tile"><label for="fc-entry-${field}">${title}</label><div class="fc-stepper"><button type="button" data-fc-step="${field}" data-fc-delta="-1" aria-label="ลด ${title}">−</button><input id="fc-entry-${field}" aria-label="${title}" data-fc-global="${field}" inputmode="${field==='hours'?'decimal':'numeric'}" type="number" min="${field==='hours'?'0.01':'0'}" ${field==='hours'?'max="24"':''} step="${field==='hours'?'any':'1'}" placeholder="—" value="${esc(fcDaySettings[field]??(field==='hours'?8:''))}"><button type="button" data-fc-step="${field}" data-fc-delta="1" aria-label="เพิ่ม ${title}">+</button></div><small>${unit}</small></div>`).join('')}</div><p class="fc-staff-exclusion">ไม่รวมคนยกชิ้นงานใส่รถ</p></div>`;
  $('fc-summary').innerHTML=`<h3>ยอดคาดคะเนรวมทุกรุ่น แยกประเภท / ไลน์</h3><div class="scroll"><table class="fc-paired-table" style="--fc-table-width:${235+(summaryDates.length+1)*160}px"><colgroup><col style="width:235px">${[...summaryDates,'total'].map(()=>'<col style="width:80px"><col style="width:80px">').join('')}</colgroup><thead><tr><th rowspan="2">ประเภท / ไลน์</th>${summaryDates.map(d=>`<th colspan="2" class="number">${esc(displayDate(d))}</th>`).join('')}<th colspan="2" class="number">รวม (ชิ้น)</th></tr><tr>${[...summaryDates,'total'].map(()=>'<th class="number fc-target">Target</th><th class="number fc-act" title="กำลังผลิตคำนวณจากจำนวนพนักงานที่กรอกที่ 85%">Act</th>').join('')}</tr></thead><tbody>${grouped.map(g=>fcFlatRows(g,summaryDates)).join('')}${fcFlatRows(grouped,summaryDates,true)}</tbody></table></div>`;
  $('fc-orders').innerHTML='';$('fc-orders').hidden=true;
  renderForecastLeads();
